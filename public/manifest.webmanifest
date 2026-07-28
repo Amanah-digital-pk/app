@@ -1,0 +1,19 @@
+{
+  "name": "Amanah — قابلِ اعتماد خدمات",
+  "short_name": "Amanah",
+  "description": "پاکستان کا قابلِ اعتماد افرادی قوت اور خدمات کا نیٹ ورک",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6faf8",
+  "theme_color": "#0f5d46",
+  "icons": [
+    {
+      "src": "./assets/amanah-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "lang": "ur",
+  "dir": "rtl"
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+android/
+ios/
+.vscode/
+.env
+.env.*
+.DS_Store
+._*
+*.log
+*.tsbuildinfo
