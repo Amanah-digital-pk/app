@@ -109,7 +109,7 @@ const copy = {
     near: 'مقبول خدمات', verified: 'قابلِ اعتماد خدمت گار', view: 'سب دیکھیں',
     available: 'دستیاب', unavailable: 'فی الحال مصروف', jobs: 'کام', repeat: 'دوبارہ رابطے',
     visionEyebrow: 'ہمارا مقصد',
-    visionTitle: 'پاکستان کا قابلِ اعتماد افرادی قوت کا نیٹ ورک بنانا۔',
+    visionTitle: 'پاکستان کا قابلِ اعتماد افرادی قوت کا نیٹ ورک بنانا',
     visionText: 'أمانة لوگوں کو قابلِ اعتماد خدمات تک رسائی دیتا ہے اور خدمت گاروں کو حقیقی کام کے ذریعے اعتماد، عزت اور نئے مواقع بنانے میں مدد کرتا ہے۔',
     learn: 'أمانة کے بارے میں جانیں',
     phase: 'اعتماد مرحلہ وار مضبوط ہوتا ہے',
@@ -177,6 +177,8 @@ function App() {
     if (!needle) return services;
     return services.filter((service) => `${service.name} ${service.ur} ${service.group} ${service.groupUr}`.toLowerCase().includes(needle));
   }, [query]);
+
+  const visionUrl = `https://amanah-digital-pk.github.io/vision.html?lang=${lang}`;
 
   const changeTab = (next: Tab) => {
     setTab(next);
@@ -283,7 +285,7 @@ function App() {
 
               <section className="visionPanel">
                 <div><p className="eyebrow">{t.visionEyebrow}</p><h2>{t.visionTitle}</h2><p>{t.visionText}</p></div>
-                <button className="secondaryButton" onClick={() => changeTab('trust')}>{t.learn}<ChevronRight/></button>
+                <a className="secondaryButton" href={visionUrl} target="_blank" rel="noopener noreferrer">{t.learn}<ChevronRight/></a>
               </section>
 
               <section className="verificationPanel">

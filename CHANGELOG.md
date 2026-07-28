@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.7 — Vision-page integration
+
+- Linked “Learn about Amanah” directly to the public bilingual Vision page on the Amanah website.
+- Preserved the active app language when opening the Vision page.
+- Kept the Trust tab focused on the Amanah Trust Passport and staged verification model.
+- Removed unnecessary terminal punctuation from the Urdu purpose headline.
+
 ## v4.6 — Public prototype readiness
 
 - Improved Urdu wrapping and narrow-screen typography.

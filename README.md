@@ -17,6 +17,7 @@ https://amanah-digital-pk.github.io/app/
 - Service discovery and city-oriented search structure
 - Trusted professional profile previews
 - Amanah Trust Passport concept
+- Direct bilingual link to the public Amanah Vision page
 - Separate household and professional onboarding paths
 - Assisted onboarding and digital-support messaging
 - GitHub Pages deployment through GitHub Actions
@@ -57,6 +58,14 @@ npm run ios
 ```
 
 Android Studio or Xcode is required for native packaging.
+
+## Website integration
+
+The “Learn about Amanah” action opens the bilingual public Vision page:
+
+https://amanah-digital-pk.github.io/vision.html
+
+The current Urdu or English selection is passed to the website.
 
 ## Status
 
