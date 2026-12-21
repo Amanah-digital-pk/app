@@ -73,8 +73,18 @@ create index provider_applications_state_idx on private.provider_applications (s
 
 create function private.require_confirmed_contact_for_submission()
 returns trigger language plpgsql security definer set search_path = '' as $$
+declare needs_confirmation boolean;
 begin
-  if new.state <> 'draft' and (tg_op = 'INSERT' or old.state = 'draft') and not exists (
+  if tg_op = 'INSERT' then
+    needs_confirmation := new.state <> 'draft';
+  else
+    needs_confirmation := new.state <> 'draft' and (
+      new.state is distinct from old.state
+      or new.submitted_at is distinct from old.submitted_at
+    );
+  end if;
+
+  if needs_confirmation and not exists (
     select 1 from auth.users u join private.account_roles r on r.user_id = u.id
     where u.id = new.provider_id and r.role = 'provider'
       and u.email_confirmed_at is not null and u.phone_confirmed_at is not null

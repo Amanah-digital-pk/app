@@ -47,7 +47,7 @@ or any later request; it checks customer role plus confirmed email and phone.
 No booking table or API is active yet. The future integration must use the
 authenticated caller's Auth user ID, not a client-supplied customer ID.
 
-## Local validation before any remote project
+## Local validation before a remote migration
 
 Use an isolated local Supabase CLI stack, never another product's project. The
 CLI's local configuration disables public sign-up, anonymous sign-in and SMS
@@ -67,26 +67,32 @@ stack. Tests create synthetic users inside a transaction and roll them back.
 If the runtime is unavailable, do not claim the SQL tests passed. Review SQL
 statically and rerun the commands when an isolated local stack is available.
 
-## Separate development project (later, after explicit approval)
+## Dedicated development project (migration requires separate approval)
 
-Create a new Amanah-only Supabase development project. Confirm its region,
-retention, privacy notices and operator ownership first. Confirm in that project's
-Auth settings that public sign-up and phone/SMS providers are disabled, email
-confirmation is enabled, and redirect URLs are limited to exact development
+The dedicated `amanah-digital-dev` Supabase project already exists. Its actual
+project reference is distinct from the local `project_id` in `supabase/config.toml`.
+Confirm its region, retention, privacy notices and operator ownership before a
+migration. Confirm in that project's Auth settings that public sign-up and
+phone/SMS providers are disabled, email confirmation is enabled, and redirect
+URLs are limited to exact development
 callbacks. Invite only synthetic test users through an authorised admin workflow;
 never collect real personal data for schema tests. Review the migration and test
-results locally before applying it to that project. Do not link this checkout to
-an existing project or use another project's credentials.
+results locally before applying it to that project. Do not link this checkout
+until the target and migration are separately approved; never use another
+project's credentials.
 
-When a separate project is approved, use the installed CLI v2 migration workflow
-only after checking the project reference and a fresh backup:
+The installed Supabase CLI is v2.109.1. After separate approval, check the
+project reference, available `pgtap` extension, empty target tables, remote API
+schema exposure and a fresh backup. Use explicit `--linked` flags to keep the
+remote target clear:
 
 ```sh
-supabase link --project-ref <NEW_AMANAH_DEV_PROJECT_REF>
-supabase migration list
-supabase db push --dry-run
+supabase link --project-ref <ACTUAL_AMANAH_DEV_PROJECT_REF>
+supabase migration list --linked
+supabase db dump --linked -f /tmp/amanah-before-phase2a.sql
+supabase db push --dry-run --linked
 # After reviewing the exact target and pending migration, and separate approval:
-supabase db push
+supabase db push --linked
 ```
 
 Repeat role, cross-user and REST access tests against that development project

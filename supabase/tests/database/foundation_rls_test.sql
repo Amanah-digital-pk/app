@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(47);
 
 -- Synthetic users and records exist only inside this rolled-back transaction.
 insert into auth.users (id, email, email_confirmed_at, phone, phone_confirmed_at) values
@@ -109,16 +109,22 @@ insert into private.provider_applications (provider_id, proposed_name) values
 select throws_ok($$update private.provider_applications set state = 'pending', submitted_at = now()
   where provider_id = '22222222-2222-4222-8222-222222222222'$$,
   'P0001', 'Provider submission requires confirmed email and Pakistan mobile', 'email alone cannot submit');
-update auth.users set phone = '+923001234568' where id = '22222222-2222-4222-8222-222222222222';
+update auth.users set phone = '+923001234568', phone_confirmed_at = null
+  where id = '22222222-2222-4222-8222-222222222222';
 select throws_ok($$update private.provider_applications set state = 'pending', submitted_at = now()
   where provider_id = '22222222-2222-4222-8222-222222222222'$$,
   'P0001', 'Provider submission requires confirmed email and Pakistan mobile', 'unconfirmed phone cannot submit');
-update auth.users set phone = '+918001234567', phone_confirmed_at = now()
+update auth.users set phone = '+918001234567', phone_confirmed_at = null
+  where id = '22222222-2222-4222-8222-222222222222';
+update auth.users set phone_confirmed_at = now()
   where id = '22222222-2222-4222-8222-222222222222';
 select throws_ok($$update private.provider_applications set state = 'pending', submitted_at = now()
   where provider_id = '22222222-2222-4222-8222-222222222222'$$,
   'P0001', 'Provider submission requires confirmed email and Pakistan mobile', 'non-Pakistan Auth phone cannot submit');
-update auth.users set phone = '+923001234568' where id = '22222222-2222-4222-8222-222222222222';
+update auth.users set phone = '+923001234568', phone_confirmed_at = null
+  where id = '22222222-2222-4222-8222-222222222222';
+update auth.users set phone_confirmed_at = now()
+  where id = '22222222-2222-4222-8222-222222222222';
 select lives_ok($$update private.provider_applications set state = 'pending', submitted_at = now()
   where provider_id = '22222222-2222-4222-8222-222222222222'$$, 'confirmed contact permits submission');
 select lives_ok($$select private.assert_customer_booking_eligible('22222222-2222-4222-8222-222222222222')$$,
@@ -126,6 +132,63 @@ select lives_ok($$select private.assert_customer_booking_eligible('22222222-2222
 select is((select verification_status from public.professional_profiles
            where provider_id = '11111111-1111-4111-8111-111111111111'), 'unverified',
           'contact OTP does not verify identity');
+select lives_ok($$update private.provider_applications set state = 'rejected', reviewed_at = now(),
+  reviewer_id = '11111111-1111-4111-8111-111111111111'
+  where provider_id = '22222222-2222-4222-8222-222222222222'$$,
+  'confirmed contact permits pending to rejected transition');
+-- Each synthetic phone change clears the old confirmation, as an Auth flow must.
+update auth.users set phone = '+923001234569', phone_confirmed_at = null
+  where id = '22222222-2222-4222-8222-222222222222';
+select is((select phone_confirmed_at from auth.users
+           where id = '22222222-2222-4222-8222-222222222222'), null::timestamptz,
+          'phone change clears prior confirmation');
+select throws_ok($$update private.provider_applications set state = 'pending', submitted_at = now(),
+  reviewed_at = null, reviewer_id = null
+  where provider_id = '22222222-2222-4222-8222-222222222222'$$,
+  'P0001', 'Provider submission requires confirmed email and Pakistan mobile',
+  'rejected to pending requires newly confirmed phone');
+select throws_ok($$update private.provider_applications set submitted_at = now() + interval '1 minute'
+  where provider_id = '22222222-2222-4222-8222-222222222222'$$,
+  'P0001', 'Provider submission requires confirmed email and Pakistan mobile',
+  'rejected application cannot change submission time without confirmation');
+select throws_ok($$select private.assert_customer_booking_eligible('22222222-2222-4222-8222-222222222222')$$,
+  'P0001', 'Booking requires confirmed email and Pakistan mobile',
+  'changed unconfirmed phone cannot enable booking');
+update auth.users set phone_confirmed_at = now()
+  where id = '22222222-2222-4222-8222-222222222222';
+select lives_ok($$update private.provider_applications set state = 'pending', submitted_at = now(),
+  reviewed_at = null, reviewer_id = null
+  where provider_id = '22222222-2222-4222-8222-222222222222'$$,
+  'reconfirmed phone permits rejected to pending');
+update auth.users set phone = '+923001234570', phone_confirmed_at = null
+  where id = '22222222-2222-4222-8222-222222222222';
+select throws_ok($$update private.provider_applications set submitted_at = now() + interval '2 minutes'
+  where provider_id = '22222222-2222-4222-8222-222222222222'$$,
+  'P0001', 'Provider submission requires confirmed email and Pakistan mobile',
+  'pending submission time change requires confirmed phone');
+select throws_ok($$update private.provider_applications set state = 'approved', reviewed_at = now(),
+  reviewer_id = '11111111-1111-4111-8111-111111111111'
+  where provider_id = '22222222-2222-4222-8222-222222222222'$$,
+  'P0001', 'Provider submission requires confirmed email and Pakistan mobile',
+  'pending to approved requires currently confirmed phone');
+update auth.users set phone_confirmed_at = now()
+  where id = '22222222-2222-4222-8222-222222222222';
+select lives_ok($$update private.provider_applications set submitted_at = now() + interval '2 minutes'
+  where provider_id = '22222222-2222-4222-8222-222222222222'$$,
+  'confirmed phone permits submission time change');
+update auth.users set email_confirmed_at = null
+  where id = '22222222-2222-4222-8222-222222222222';
+select throws_ok($$update private.provider_applications set state = 'approved', reviewed_at = now(),
+  reviewer_id = '11111111-1111-4111-8111-111111111111'
+  where provider_id = '22222222-2222-4222-8222-222222222222'$$,
+  'P0001', 'Provider submission requires confirmed email and Pakistan mobile',
+  'pending to approved requires currently confirmed email');
+update auth.users set email_confirmed_at = now()
+  where id = '22222222-2222-4222-8222-222222222222';
+select lives_ok($$update private.provider_applications set state = 'approved', reviewed_at = now(),
+  reviewer_id = '11111111-1111-4111-8111-111111111111'
+  where provider_id = '22222222-2222-4222-8222-222222222222'$$,
+  'reconfirmed email permits pending to approved');
 set local role authenticated;
 select throws_ok($$select private.normalize_pakistan_mobile('03001234567')$$,
   '42501', null, 'client cannot call mobile normalizer');
