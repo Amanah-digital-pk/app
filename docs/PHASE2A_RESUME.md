@@ -2,7 +2,15 @@
 
 Workspace: `/home/tahirali/github-build/Amanah/app`
 
-## Current repository state
+## Current Phase 2 status
+
+- Branch: `feature/amanah-supabase-foundation`. The foundation migration and 47-assertion local test suite were committed at `f91dd3482bc5903ddb6ec6f3e3356c0b2ef445ca`.
+- The user independently confirmed that the dedicated `amanah-digital-dev` project (`vjkqyvnyboncjvfrdmde`) records migration `20261221000000` in both local and remote history. Codex has not independently confirmed the remote result.
+- The Phase 2B.4 post-migration security audit is pending. No remote catalog or behavioral check was completed in that audit.
+- Codex cannot access the user's terminal-only Supabase credentials; its CLI attempt returned `401 Invalid access token`. Do not ask the user to paste credentials into chat or logs.
+- Remote SQL, Auth settings changes, user creation, frontend deployment and merge remain outside this checkpoint. The user separately authorized committing and pushing this documentation update.
+
+## Historical Phase 2A repository state
 
 - Branch: `main`, HEAD `e475d6c` (`origin/main` at the last local check).
 - Five existing Phase 2A files are untracked and preserved:
@@ -15,14 +23,14 @@ Workspace: `/home/tahirali/github-build/Amanah/app`
 - No verification-architecture edits, commit, push or deployment have been made for the latest request.
 - No Supabase project has been created or connected; no dependencies were installed.
 
-## Existing validation
+## Historical local validation
 
 - The migration and all 19 pgTAP assertions passed inside a temporary, network-disabled local Postgres container. The container was removed.
 - `npm run typecheck` passed.
 - `git diff --check` and config/whitespace checks passed.
 - Direct `supabase test db` could not connect to a CLI-managed local database. Use the successful isolated SQL test run as evidence; do not claim the CLI command passed.
 
-## Remaining requested work
+## Historical Phase 2A work list
 
 1. Review the current migration and documentation before editing.
 2. Keep Supabase Auth as the source for `email_confirmed_at` and `phone_confirmed_at`; do not store duplicate email/phone verification flags.
@@ -32,7 +40,7 @@ Workspace: `/home/tahirali/github-build/Amanah/app`
 6. Re-run the existing 19 security assertions plus focused new tests. Check secrets, project references, and that public app source/workflows remain unchanged.
 7. Only if validation passes and the working tree is exactly expected: fetch/check remote `main`, create `feature/amanah-supabase-foundation` from synchronized `main`, then commit and push only the approved Phase 2A files. Stop on divergence or unexpected changes. Never deploy or merge.
 
-## Resume
+## Historical resume instruction
 
 From the desired terminal:
 
