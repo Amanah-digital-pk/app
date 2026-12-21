@@ -83,6 +83,7 @@ const copy = {
     quick: 'Quick actions',
     assistance: 'Need onboarding support?', assistanceText: 'Amanah is designed to support people with limited smartphone or digital-payment experience.',
     askHelp: 'Request guidance',
+    contact: 'Contact',
     selected: 'Selected',
     showing: 'Showing services for',
     noResults: 'No matching services found. Try another service or city.',
@@ -130,6 +131,7 @@ const copy = {
     quick: 'فوری اقدامات',
     assistance: 'اندراج میں مدد چاہیے؟', assistanceText: 'أمانة ایسے افراد کی مدد کے لیے بنایا گیا ہے جنہیں اسمارٹ فون یا ڈیجیٹل ادائیگی کا محدود تجربہ ہو۔',
     askHelp: 'رہنمائی طلب کریں',
+    contact: 'رابطہ',
     selected: 'منتخب',
     showing: 'خدمات دکھائی جا رہی ہیں:',
     noResults: 'کوئی متعلقہ خدمت نہیں ملی۔ دوسری خدمت یا شہر تلاش کریں۔',
@@ -159,6 +161,7 @@ function App() {
   const [selectedService, setSelectedService] = useState<string>('');
   const [feedback, setFeedback] = useState<string>('');
   const t = copy[lang];
+  const contactLink = (<a className="contactEmail" href="mailto:contact@amanahdigital.pk" dir="ltr">contact@amanahdigital.pk</a>);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -244,7 +247,7 @@ function App() {
           </div>
           <div className="sideHelp">
             <MessageCircleQuestion/>
-            <div><b>{t.assistance}</b><p>{t.assistanceText}</p></div>
+            <div><b>{t.assistance}</b><p>{t.assistanceText}</p><p>{t.askHelp}: {contactLink}</p></div>
           </div>
         </aside>
 
@@ -364,7 +367,7 @@ function App() {
       </div>
 
       {feedback && <div className="feedbackToast" role="status" aria-live="polite"><CheckCircle2/>{feedback}</div>}
-      <div className="demoNotice">{t.demo}</div>
+      <div className="demoNotice">{t.demo}<p>{t.contact}: {contactLink}</p></div>
       <nav className="bottomNav" aria-label="Mobile navigation">
         {navItems.map((item) => <button key={item.id} className={tab === item.id ? 'active' : ''} onClick={() => changeTab(item.id)}>{item.icon}<span>{item.label}</span></button>)}
       </nav>

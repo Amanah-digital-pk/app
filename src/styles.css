@@ -74,3 +74,8 @@ button:focus-visible,input:focus-visible{outline:3px solid rgba(200,155,60,.55);
   .bottomNav button{min-height:44px;padding-top:5px}
   .pagePanel{min-height:auto}
 }
+
+/* Isolate the email address within English and Urdu contact text. */
+.contactEmail{direction:ltr;unicode-bidi:isolate;display:inline-block;overflow-wrap:anywhere;color:var(--green-dark);text-decoration:underline}
+.contactEmail:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.sideHelp>div{min-width:0}
