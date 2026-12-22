@@ -12,3 +12,6 @@ enable_confirmations = true
 
 [auth.sms]
 enable_signup = false
+
+[functions.amanah-pilot]
+verify_jwt = true
