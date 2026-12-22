@@ -7,6 +7,7 @@ import {
   UserRoundPlus, UsersRound, WalletCards, Wrench, X
 } from 'lucide-react';
 import './styles.css';
+import { DevelopmentWorkspace } from './development-workspace';
 
 type Lang = 'en' | 'ur';
 type Tab = 'home' | 'discover' | 'trust' | 'profile';
@@ -245,6 +246,14 @@ function App() {
   const [selectedService, setSelectedService] = useState<string>('');
   const [feedback, setFeedback] = useState<string>('');
   const t = copy[lang];
+  const backendEnv = {
+    DEV: import.meta.env.DEV,
+    MODE: import.meta.env.MODE,
+    VITE_AMANAH_DEV_BACKEND: import.meta.env.VITE_AMANAH_DEV_BACKEND,
+    VITE_AMANAH_STATIC_PREVIEW: import.meta.env.VITE_AMANAH_STATIC_PREVIEW,
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+  };
   const contactLink = (<a className="contactEmail" href="mailto:contact@amanahdigital.pk" dir="ltr">contact@amanahdigital.pk</a>);
 
   useEffect(() => {
@@ -435,6 +444,7 @@ function App() {
               <div className="pageIcon"><CircleUserRound/></div><p className="eyebrow">Amanah</p>
               <h1 id="journey-heading" tabIndex={-1}>{audience === 'household' ? t.customerTitle : t.profileTitle}</h1>
               <p>{audience === 'household' ? t.customerText : t.profileText}</p>
+              <DevelopmentWorkspace lang={lang} env={backendEnv}/>
               <div className="profileChoices"><AudienceSelector audience={audience} onSelect={(next) => {setAudience(next); setFeedback('');}} t={t} controls="journey-panel"/></div>
               <div className="journeyContent" id="journey-panel" role="region" aria-labelledby="journey-heading">
                 {audience === 'household' ? <>
