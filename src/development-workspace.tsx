@@ -1,9 +1,10 @@
-import React, { FormEvent, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, CircleHelp, LogIn, LogOut, RefreshCw, Save, Send, ShieldCheck } from 'lucide-react';
+import React, { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, LogIn, LogOut, RefreshCw, Save, Send, ShieldCheck } from 'lucide-react';
 import {
-  AmanahDevelopmentBackend, AuthSession, BackendConfig, BackendError, ProviderApplication, ReviewItem,
+  AmanahDevelopmentBackend, BackendConfig, BackendError, ProviderApplication, ReviewItem,
   backendConfigFrom, developmentBackendEnabled,
 } from './amanah-backend';
+import { useAmanahAuth } from './auth-session';
 
 type Lang = 'en' | 'ur';
 type Workspace = 'provider' | 'reviewer' | 'discovery';
@@ -11,62 +12,54 @@ type Props = { lang: Lang; env: Parameters<typeof developmentBackendEnabled>[0] 
 
 const text = {
   en: {
-    heading: 'Development pilot access', label: 'DEVELOPMENT ONLY',
-    disabled: 'The invite-only development backend is disabled in this build. The demonstration remains available.',
-    config: 'Development backend configuration is incomplete or invalid. Check the local development environment values.',
+    heading: 'My account', signInTitle: 'Sign in to Amanah',
+    config: 'Account access is temporarily unavailable. Please try again later.',
     email: 'Email', password: 'Password', signIn: 'Sign in', signingIn: 'Signing in…', signOut: 'Sign out',
-    inviteOnly: 'Invite-only email and password access. Public registration, magic links and SMS are disabled.',
-    checkAccess: 'Check workspace access',
-    roleChecking: 'Checking allowed workspace…', session: 'Signed in', provider: 'Provider workspace', reviewer: 'Reviewer console', discovery: 'Account and discovery',
-    roleNote: 'Workspace access is established by successful server-authorized reads. No role is inferred from the demo view selector.',
-    customerGap: 'The current backend has no customer-role read endpoint. This view only provides discovery; it does not claim a customer role.',
+    inviteOnly: 'Sign in with your invited account to continue.', checkAccess: 'Refresh account access',
+    roleChecking: 'Checking account…', provider: 'My professional profile', reviewer: 'Application review', discovery: 'My account',
+    providerApply: 'My professional profile', become: 'Become a service provider', becomeText: 'Provider access is arranged by Amanah. Contact us to request an invitation; choosing this option does not change your account access.',
     appTitle: 'Provider application', name: 'Proposed professional name', bio: 'Short professional introduction',
     save: 'Save draft', submit: 'Submit for review', saving: 'Saving…', submitting: 'Submitting…',
     noDraft: 'No application exists yet. Save a draft to begin.', draft: 'Draft', pending: 'Pending review', approved: 'Approved', rejected: 'Rejected',
-    contactGate: 'Submission requires confirmed email and a confirmed Pakistani mobile number. SMS verification is not available in this pilot. A denial does not prove which contact is unconfirmed.',
+    contactGate: 'Submission requires confirmed email and a confirmed Pakistani mobile number. Phone verification is not available in this preview.',
     draftSaved: 'Draft saved and read back from the server.', submitDone: 'Submission is pending review.',
     saveUncertain: 'The save may have reached the server, but read-back did not confirm it. Refresh before deciding what to do; no retry was sent.',
     submitUncertain: 'Submission outcome is uncertain. Refresh the application state before taking another action; no retry was sent.',
-    queue: 'Review queue', refresh: 'Refresh queue', emptyQueue: 'No pending or approved applications.',
+    queue: 'Review queue', refresh: 'Refresh', emptyQueue: 'No pending or approved applications.',
     approve: 'Approve', reject: 'Reject', publish: 'Publish profile', revoke: 'Revoke approval',
-    actionDone: 'Server accepted the action and the result was checked.', actionUncertain: 'The action outcome is uncertain. Refresh state before acting again; no retry was sent.',
+    actionDone: 'The action was accepted and its result was checked.', actionUncertain: 'The action outcome is uncertain. Refresh state before acting again; no retry was sent.',
     publicPublished: 'Published · identity unverified', publicHidden: 'No public profile is visible.',
-    bookingDisabled: 'Booking and payment are unavailable in this pilot.',
-    expired: 'Your session expired. Sign in again.', signInError: 'Sign-in failed. Check the invitation, password and email confirmation.',
-    denied: 'The server denied this operation. Check the account role and current application state.',
-    failed: 'The request failed. Refresh state before deciding whether another action is needed.',
-    signedOut: 'Signed out on this device.', signedOutUnconfirmed: 'Local session cleared; server sign-out could not be confirmed.',
-    loadFailed: 'Could not load a trusted workspace. Try a read-only refresh or sign in again.',
-    discoveryTitle: 'Account and service discovery',
+    bookingDisabled: 'Booking and payment are not available yet.',
+    expired: 'Your session expired. Sign in again.', signInError: 'Sign-in failed. Check your invitation, password and email confirmation.',
+    denied: 'This account cannot perform that action.', failed: 'The request failed. Refresh state before deciding what to do.',
+    signedOut: 'Signed out on this device.', signedOutUnconfirmed: 'This device was signed out; server sign-out could not be confirmed.',
+    loadFailed: 'Could not load your account. Try refreshing or sign in again.', discoveryTitle: 'My account',
+    sampleNotice: 'Sample profile. Not available for booking.',
   },
   ur: {
-    heading: 'ترقیاتی پائلٹ تک رسائی', label: 'صرف ترقیاتی ماحول',
-    disabled: 'اس تعمیر میں دعوتی ترقیاتی بیک اینڈ بند ہے۔ نمونہ بدستور دستیاب ہے۔',
-    config: 'ترقیاتی بیک اینڈ کی مقامی ترتیب نامکمل یا غلط ہے۔ ماحول کی اقدار دیکھیں۔',
+    heading: 'میرا اکاؤنٹ', signInTitle: 'أمانة میں سائن اِن کریں',
+    config: 'اکاؤنٹ تک رسائی فی الحال دستیاب نہیں۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
     email: 'ای میل', password: 'پاس ورڈ', signIn: 'سائن اِن', signingIn: 'سائن اِن ہو رہا ہے…', signOut: 'سائن آؤٹ',
-    inviteOnly: 'صرف دعوت پر ای میل اور پاس ورڈ سے رسائی۔ عوامی اندراج، میجک لنک اور ایس ایم ایس بند ہیں۔',
-    checkAccess: 'ورک اسپیس کی اجازت دیکھیں',
-    roleChecking: 'مجاز ورک اسپیس کی جانچ…', session: 'سائن اِن ہیں', provider: 'فراہم کنندہ ورک اسپیس', reviewer: 'جائزہ کار پینل', discovery: 'اکاؤنٹ اور تلاش',
-    roleNote: 'ورک اسپیس کی اجازت سرور کی تصدیق شدہ پڑھائی سے طے ہوتی ہے۔ نمونہ منتخب کرنے سے کردار نہیں ملتا۔',
-    customerGap: 'موجودہ بیک اینڈ میں گاہک کے کردار کی پڑھائی موجود نہیں۔ یہ منظر صرف تلاش فراہم کرتا ہے اور گاہک کے کردار کا دعویٰ نہیں کرتا۔',
+    inviteOnly: 'جاری رکھنے کے لیے اپنے مدعو اکاؤنٹ سے سائن اِن کریں۔', checkAccess: 'اکاؤنٹ کی اجازت تازہ کریں',
+    roleChecking: 'اکاؤنٹ کی جانچ ہو رہی ہے…', provider: 'میرا پیشہ ورانہ تعارف', reviewer: 'درخواستوں کا جائزہ', discovery: 'میرا اکاؤنٹ',
+    providerApply: 'میرا پیشہ ورانہ تعارف', become: 'خدمت فراہم کرنے والے بنیں', becomeText: 'فراہم کنندہ کی رسائی أمانة کے ذریعے دی جاتی ہے۔ دعوت کی درخواست کے لیے ہم سے رابطہ کریں؛ اس انتخاب سے اکاؤنٹ کی اجازت تبدیل نہیں ہوتی۔',
     appTitle: 'فراہم کنندہ کی درخواست', name: 'مجوزہ پیشہ ورانہ نام', bio: 'مختصر پیشہ ورانہ تعارف',
     save: 'مسودہ محفوظ کریں', submit: 'جائزے کے لیے بھیجیں', saving: 'محفوظ ہو رہا ہے…', submitting: 'جمع ہو رہا ہے…',
     noDraft: 'ابھی درخواست موجود نہیں۔ شروع کرنے کے لیے مسودہ محفوظ کریں۔', draft: 'مسودہ', pending: 'جائزے کے انتظار میں', approved: 'منظور شدہ', rejected: 'مسترد',
-    contactGate: 'جمع کرانے کے لیے تصدیق شدہ ای میل اور پاکستانی موبائل کی تصدیق ضروری ہے۔ اس پائلٹ میں ایس ایم ایس دستیاب نہیں۔ انکار سے یہ ثابت نہیں ہوتا کہ کون سا رابطہ غیر مصدقہ ہے۔',
+    contactGate: 'جمع کرانے کے لیے تصدیق شدہ ای میل اور پاکستانی موبائل کی تصدیق ضروری ہے۔ اس پیش منظر میں فون کی تصدیق دستیاب نہیں۔',
     draftSaved: 'مسودہ محفوظ ہوا اور سرور سے دوبارہ پڑھا گیا۔', submitDone: 'درخواست جائزے کے انتظار میں ہے۔',
-    saveUncertain: 'مسودہ سرور تک پہنچا ہو سکتا ہے مگر پڑھ کر تصدیق نہیں ہوئی۔ دوبارہ فیصلہ کرنے سے پہلے تازہ حالت دیکھیں؛ کوئی خودکار کوشش نہیں ہوئی۔',
-    submitUncertain: 'جمع کرانے کا نتیجہ غیر یقینی ہے۔ دوبارہ عمل سے پہلے درخواست کی حالت تازہ کریں؛ کوئی خودکار کوشش نہیں ہوئی۔',
-    queue: 'جائزے کی فہرست', refresh: 'فہرست تازہ کریں', emptyQueue: 'زیرِ التوا یا منظور شدہ درخواست موجود نہیں۔',
+    saveUncertain: 'مسودہ سرور تک پہنچا ہو سکتا ہے مگر پڑھ کر تصدیق نہیں ہوئی۔ دوبارہ فیصلہ کرنے سے پہلے تازہ حالت دیکھیں؛ کوئی دوبارہ درخواست نہیں بھیجی گئی۔',
+    submitUncertain: 'جمع کرانے کا نتیجہ غیر یقینی ہے۔ دوبارہ عمل سے پہلے درخواست کی حالت تازہ کریں؛ کوئی دوبارہ درخواست نہیں بھیجی گئی۔',
+    queue: 'جائزے کی فہرست', refresh: 'تازہ کریں', emptyQueue: 'زیرِ التوا یا منظور شدہ درخواست موجود نہیں۔',
     approve: 'منظور کریں', reject: 'مسترد کریں', publish: 'تعارف شائع کریں', revoke: 'منظوری واپس لیں',
-    actionDone: 'سرور نے کارروائی قبول کی اور نتیجہ جانچا گیا۔', actionUncertain: 'کارروائی کا نتیجہ غیر یقینی ہے۔ دوبارہ عمل سے پہلے حالت تازہ کریں؛ کوئی خودکار کوشش نہیں ہوئی۔',
+    actionDone: 'کارروائی قبول ہوئی اور نتیجہ جانچا گیا۔', actionUncertain: 'کارروائی کا نتیجہ غیر یقینی ہے۔ دوبارہ عمل سے پہلے حالت تازہ کریں؛ کوئی دوبارہ درخواست نہیں بھیجی گئی۔',
     publicPublished: 'شائع شدہ · شناخت غیر مصدقہ', publicHidden: 'عوامی تعارف نظر نہیں آ رہا۔',
-    bookingDisabled: 'اس پائلٹ میں بکنگ اور ادائیگی دستیاب نہیں۔',
+    bookingDisabled: 'بکنگ اور ادائیگی ابھی دستیاب نہیں۔',
     expired: 'سیشن ختم ہو گیا۔ دوبارہ سائن اِن کریں۔', signInError: 'سائن اِن ناکام ہوا۔ دعوت، پاس ورڈ اور ای میل کی تصدیق دیکھیں۔',
-    denied: 'سرور نے کارروائی مسترد کی۔ اکاؤنٹ کا کردار اور درخواست کی موجودہ حالت دیکھیں۔',
-    failed: 'درخواست ناکام ہوئی۔ دوبارہ عمل سے پہلے حالت تازہ کریں۔',
-    signedOut: 'اس آلے سے سائن آؤٹ ہو گیا۔', signedOutUnconfirmed: 'مقامی سیشن ختم کر دیا گیا؛ سرور سے سائن آؤٹ کی تصدیق نہیں ہوئی۔',
-    loadFailed: 'مجاز ورک اسپیس نہیں کھل سکی۔ صرف پڑھنے کی تازہ کاری کریں یا دوبارہ سائن اِن کریں۔',
-    discoveryTitle: 'اکاؤنٹ اور خدمات کی تلاش',
+    denied: 'یہ اکاؤنٹ اس کارروائی کی اجازت نہیں رکھتا۔', failed: 'درخواست ناکام ہوئی۔ دوبارہ عمل سے پہلے حالت تازہ کریں۔',
+    signedOut: 'اس آلے سے سائن آؤٹ ہو گیا۔', signedOutUnconfirmed: 'اس آلے سے سائن آؤٹ ہو گیا؛ سرور سے تصدیق نہیں ہوئی۔',
+    loadFailed: 'اکاؤنٹ نہیں کھل سکا۔ تازہ کریں یا دوبارہ سائن اِن کریں۔', discoveryTitle: 'میرا اکاؤنٹ',
+    sampleNotice: 'نمونہ تعارف۔ بکنگ کے لیے دستیاب نہیں۔',
   },
 } as const;
 
@@ -86,12 +79,12 @@ function stateLabel(state: ProviderApplication['state'], copy: DevCopy): string 
 export function DevelopmentWorkspace({ lang, env }: Props) {
   const c = text[lang];
   const enabled = developmentBackendEnabled(env);
+  const auth = useAmanahAuth();
   const config = useMemo<BackendConfig | null | 'invalid'>(() => {
     if (!enabled) return null;
     try { return backendConfigFrom(env); } catch { return 'invalid'; }
-  }, [enabled, env]);
+  }, [enabled, env.DEV, env.MODE, env.VITE_AMANAH_DEV_BACKEND, env.VITE_AMANAH_STATIC_PREVIEW, env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY]);
   const backend = useMemo(() => config && config !== 'invalid' ? new AmanahDevelopmentBackend(config) : null, [config]);
-  const [session, setSession] = useState<AuthSession | null>(null);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [application, setApplication] = useState<ProviderApplication | null>(null);
   const [queue, setQueue] = useState<ReviewItem[]>([]);
@@ -103,13 +96,53 @@ export function DevelopmentWorkspace({ lang, env }: Props) {
   const [message, setMessage] = useState('');
   const [errorText, setErrorText] = useState('');
   const [published, setPublished] = useState<Record<string, boolean>>({});
+  const pendingSessionNotice = useRef('');
+  const userId = auth.session?.user.id ?? '';
+  const sessionRevision = auth.revision;
+  const session = auth.session;
+
+  const clearPrivateState = () => {
+    setWorkspace(null); setApplication(null); setQueue([]); setName(''); setBio('');
+    setPublished({}); setPassword(''); setEmail('');
+  };
+
+  useEffect(() => {
+    const notice = pendingSessionNotice.current;
+    pendingSessionNotice.current = '';
+    clearPrivateState();
+    setBusy(false); setErrorText(''); setMessage(notice);
+    if (!session || !backend) return;
+    let active = true;
+    const token = session.access_token;
+    const isCurrent = () => active && auth.isCurrentSession(sessionRevision, session.user.id);
+    void backend.identifyWorkspace(token).then(trusted => {
+      if (!isCurrent()) return;
+      setWorkspace(trusted.kind);
+      if (trusted.kind === 'provider') {
+        setApplication(trusted.application);
+        setName(trusted.application?.proposed_name ?? '');
+        setBio(trusted.application?.proposed_bio ?? '');
+      } else if (trusted.kind === 'reviewer') setQueue(trusted.queue);
+    }).catch(error => {
+      if (!isCurrent()) return;
+      if (error instanceof BackendError && error.category === 'auth') void auth.invalidateIfCurrent(session.user.id, token);
+      else setErrorText(c.loadFailed);
+    });
+    return () => { active = false; };
+  }, [backend, userId, sessionRevision]);
 
   if (!enabled) return null;
-  if (!backend) return <section className="devWorkspace" aria-labelledby="dev-heading"><p className="devPill">{c.label}</p><h2 id="dev-heading">{c.heading}</h2><p role="alert">{c.config}</p></section>;
+  if (!backend || !auth.configured) return <section className="devWorkspace" aria-labelledby="dev-heading"><h2 id="dev-heading">{c.heading}</h2><p role="alert">{c.config}</p></section>;
 
-  const clearSession = (notice?: string) => {
-    setSession(null); setWorkspace(null); setApplication(null); setQueue([]); setPassword('');
-    setPublished({}); setErrorText(''); setMessage(notice ?? '');
+  const isCurrent = () => !!session && auth.isCurrentSession(sessionRevision, session.user.id);
+  const applyError = (error: unknown, requestToken?: string, writeMayHaveCompleted = false) => {
+    if (!isCurrent()) return;
+    if (error instanceof BackendError && error.category === 'auth') {
+      const current = session;
+      const requestStillCurrent = !!current && auth.isCurrentToken(current.user.id, requestToken ?? current.access_token);
+      if (writeMayHaveCompleted && requestStillCurrent) pendingSessionNotice.current = `${c.expired} ${c.actionUncertain}`;
+      if (current) void auth.invalidateIfCurrent(current.user.id, requestToken ?? current.access_token);
+    } else { setMessage(''); setErrorText(displayError(error, c)); }
   };
 
   const signIn = async (event: FormEvent) => {
@@ -119,161 +152,132 @@ export function DevelopmentWorkspace({ lang, env }: Props) {
     const enteredPassword = password;
     setPassword(''); setBusy(true); setErrorText(''); setMessage(c.roleChecking);
     try {
-      const current = await backend.signIn(enteredEmail, enteredPassword);
-      setSession(current);
-      const trusted = await backend.identifyWorkspace(current.accessToken);
-      setWorkspace(trusted.kind);
-      if (trusted.kind === 'provider') {
-        setApplication(trusted.application);
-        setName(trusted.application?.proposed_name ?? '');
-        setBio(trusted.application?.proposed_bio ?? '');
-      } else if (trusted.kind === 'reviewer') {
-        setQueue(trusted.queue);
-      }
-      setMessage('');
-      setEmail(current.email);
+      await auth.signIn(enteredEmail, enteredPassword);
+      setEmail(enteredEmail);
+      // Session change triggers trusted server-side workspace discovery.
     } catch (error) {
-      if (error instanceof BackendError && error.category === 'auth' && error.status !== 400) clearSession(c.expired);
-      else { setMessage(''); setErrorText(error instanceof BackendError && (error.status === 400 || error.category === 'auth') ? c.signInError : displayError(error, c)); }
+      setMessage('');
+      setErrorText(error instanceof BackendError && error.category === 'auth' ? c.signInError : displayError(error, c));
     } finally { setBusy(false); }
   };
 
   const signOut = async () => {
     if (!session || busy) return;
-    setBusy(true);
-    let confirmed = true;
-    try { await backend.signOut(session.accessToken); } catch { confirmed = false; }
-    clearSession(confirmed ? c.signedOut : c.signedOutUnconfirmed);
-    setBusy(false);
+    setBusy(true); clearPrivateState();
+    try { await auth.signOut(); setMessage(c.signedOut); }
+    catch { setMessage(c.signedOutUnconfirmed); }
+    finally { setBusy(false); }
   };
 
-  const checkWorkspace = async () => {
+  const refreshWorkspace = async () => {
     if (!session || busy) return;
     setBusy(true); setErrorText(''); setMessage(c.roleChecking);
     try {
-      const trusted = await backend.identifyWorkspace(session.accessToken);
-      setWorkspace(trusted.kind);
-      if (trusted.kind === 'provider') {
-        setApplication(trusted.application);
-        setName(trusted.application?.proposed_name ?? '');
-        setBio(trusted.application?.proposed_bio ?? '');
-      } else if (trusted.kind === 'reviewer') setQueue(trusted.queue);
+      const trusted = await backend.identifyWorkspace(session.access_token);
+      if (!isCurrent()) return;
+      clearPrivateState(); setWorkspace(trusted.kind);
+      if (trusted.kind === 'provider') { setApplication(trusted.application); setName(trusted.application?.proposed_name ?? ''); setBio(trusted.application?.proposed_bio ?? ''); }
+      if (trusted.kind === 'reviewer') setQueue(trusted.queue);
       setMessage('');
-    } catch (error) {
-      if (error instanceof BackendError && error.category === 'auth') clearSession(c.expired);
-      else { setMessage(''); setErrorText(c.loadFailed); }
-    } finally { setBusy(false); }
-  };
-
-  const expiredOrError = (error: unknown) => {
-    if (error instanceof BackendError && error.category === 'auth') {
-      clearSession(error.uncertain ? `${c.expired} ${c.actionUncertain}` : c.expired);
-    }
-    else { setMessage(''); setErrorText(displayError(error, c)); }
+    } catch (error) { applyError(error, session.access_token); }
+    finally { if (isCurrent()) setBusy(false); }
   };
 
   const refreshProvider = async () => {
     if (!session || busy) return;
     setBusy(true); setErrorText(''); setMessage('');
     try {
-      const current = await backend.getProviderApplication(session.accessToken);
+      const current = await backend.getProviderApplication(session.access_token);
+      if (!isCurrent()) return;
       setApplication(current); setName(current?.proposed_name ?? ''); setBio(current?.proposed_bio ?? '');
-      setMessage('');
-    } catch (error) { expiredOrError(error); }
-    finally { setBusy(false); }
+    } catch (error) { applyError(error, session.access_token); }
+    finally { if (isCurrent()) setBusy(false); }
   };
 
   const saveDraft = async (event: FormEvent) => {
     event.preventDefault();
     if (!session || busy) return;
+    const submittedName = name.trim(); const submittedBio = bio.trim() || null;
     setBusy(true); setErrorText(''); setMessage('');
     try {
-      const checked = await backend.saveDraft(session.accessToken, name.trim(), bio.trim() || null);
-      if (!checked || checked.proposed_name !== name.trim() || checked.proposed_bio !== (bio.trim() || null) || !['draft', 'rejected'].includes(checked.state)) {
-        setErrorText(c.saveUncertain);
-      } else { setApplication(checked); setMessage(c.draftSaved); }
-    } catch (error) { expiredOrError(error); }
-    finally { setBusy(false); }
+      const checked = await backend.saveDraft(session.access_token, submittedName, submittedBio);
+      if (!isCurrent()) return;
+      if (!checked || checked.proposed_name !== submittedName || checked.proposed_bio !== submittedBio || !['draft', 'rejected'].includes(checked.state)) setErrorText(c.saveUncertain);
+      else { setApplication(checked); setMessage(c.draftSaved); }
+    } catch (error) { applyError(error, session.access_token); }
+    finally { if (isCurrent()) setBusy(false); }
   };
 
   const submitApplication = async () => {
     if (!session || busy) return;
     setBusy(true); setErrorText(''); setMessage('');
     try {
-      const checked = await backend.submitApplication(session.accessToken);
+      const checked = await backend.submitApplication(session.access_token);
+      if (!isCurrent()) return;
       if (!checked || checked.state !== 'pending' || !checked.submitted_at) setErrorText(c.submitUncertain);
       else { setApplication(checked); setMessage(c.submitDone); }
     } catch (error) {
-      if (error instanceof BackendError && error.category === 'denied') setErrorText(`${c.denied} ${c.contactGate}`);
-      else expiredOrError(error);
-    }
-    finally { setBusy(false); }
+      if (error instanceof BackendError && error.category === 'denied' && isCurrent()) setErrorText(`${c.denied} ${c.contactGate}`);
+      else applyError(error, session.access_token);
+    } finally { if (isCurrent()) setBusy(false); }
   };
 
   const refreshQueue = async () => {
     if (!session || busy) return;
     setBusy(true); setErrorText('');
-    try { setQueue(await backend.getReviewQueue(session.accessToken)); setMessage(''); }
-    catch (error) { expiredOrError(error); }
-    finally { setBusy(false); }
+    try { const result = await backend.getReviewQueue(session.access_token); if (isCurrent()) setQueue(result); }
+    catch (error) { applyError(error, session.access_token); }
+    finally { if (isCurrent()) setBusy(false); }
   };
 
   const review = async (item: ReviewItem, decision: 'approve' | 'reject' | 'revoke') => {
     if (!session || busy) return;
-    setBusy(true); setMessage(''); setErrorText('');
-    let writeAccepted = false;
+    setBusy(true); setMessage(''); setErrorText(''); let writeAccepted = false;
     try {
-      await backend.decide(session.accessToken, item.provider_id, decision);
-      writeAccepted = true;
-      const checked = await backend.getReviewQueue(session.accessToken);
+      await backend.decide(session.access_token, item.provider_id, decision); writeAccepted = true;
+      const checked = await backend.getReviewQueue(session.access_token);
+      if (!isCurrent()) return;
       setQueue(checked);
-      if (decision === 'approve') {
-        if (checked.some(row => row.provider_id === item.provider_id && row.state === 'approved')) setMessage(c.actionDone);
-        else setErrorText(c.actionUncertain);
-      } else if (checked.some(row => row.provider_id === item.provider_id)) setErrorText(c.actionUncertain);
+      if (decision === 'approve') setMessage(checked.some(row => row.provider_id === item.provider_id && row.state === 'approved') ? c.actionDone : c.actionUncertain);
+      else if (checked.some(row => row.provider_id === item.provider_id)) setErrorText(c.actionUncertain);
       else if (decision === 'revoke') {
-        const profile = await backend.getPublicProfile(session.accessToken, item.provider_id);
+        const profile = await backend.getPublicProfile(session.access_token, item.provider_id);
+        if (!isCurrent()) return;
         if (!profile) { setPublished(previous => ({ ...previous, [item.provider_id]: false })); setMessage(c.publicHidden); }
         else setErrorText(c.actionUncertain);
       } else setMessage(c.actionDone);
     } catch (error) {
-      if (writeAccepted && error instanceof BackendError && error.category === 'auth') clearSession(`${c.expired} ${c.actionUncertain}`);
-      else if (writeAccepted) setErrorText(c.actionUncertain);
-      else expiredOrError(error);
-    }
-    finally { setBusy(false); }
+      if (!isCurrent()) return;
+      if (writeAccepted && error instanceof BackendError && error.category === 'auth') applyError(error, session.access_token, true);
+      else if (writeAccepted) setErrorText(c.actionUncertain); else applyError(error, session.access_token);
+    } finally { if (isCurrent()) setBusy(false); }
   };
 
   const publish = async (item: ReviewItem) => {
     if (!session || busy) return;
-    setBusy(true); setMessage(''); setErrorText('');
-    let writeAccepted = false;
+    setBusy(true); setMessage(''); setErrorText(''); let writeAccepted = false;
     try {
-      const before = await backend.getPublicProfile(session.accessToken, item.provider_id);
-      if (before?.publication_status === 'published') {
-        setPublished(previous => ({ ...previous, [item.provider_id]: true }));
-        setMessage(before.verification_status === 'unverified' ? c.publicPublished : c.actionDone);
-        return;
-      }
-      await backend.publish(session.accessToken, item.provider_id);
-      writeAccepted = true;
-      const after = await backend.getPublicProfile(session.accessToken, item.provider_id);
-      if (after?.publication_status === 'published' && after.verification_status === 'unverified') {
-        setPublished(previous => ({ ...previous, [item.provider_id]: true })); setMessage(c.publicPublished);
-      } else setErrorText(c.actionUncertain);
+      const before = await backend.getPublicProfile(session.access_token, item.provider_id);
+      if (!isCurrent()) return;
+      if (before?.publication_status === 'published') { setPublished(previous => ({ ...previous, [item.provider_id]: true })); setMessage(before.verification_status === 'unverified' ? c.publicPublished : c.actionDone); return; }
+      await backend.publish(session.access_token, item.provider_id); writeAccepted = true;
+      const after = await backend.getPublicProfile(session.access_token, item.provider_id);
+      if (!isCurrent()) return;
+      if (after?.publication_status === 'published' && after.verification_status === 'unverified') { setPublished(previous => ({ ...previous, [item.provider_id]: true })); setMessage(c.publicPublished); }
+      else setErrorText(c.actionUncertain);
     } catch (error) {
-      if (writeAccepted && error instanceof BackendError && error.category === 'auth') clearSession(`${c.expired} ${c.actionUncertain}`);
+      if (!isCurrent()) return;
+      if (writeAccepted && error instanceof BackendError && error.category === 'auth') applyError(error, session.access_token, true);
       else if (writeAccepted) setErrorText(c.actionUncertain);
-      else expiredOrError(error);
+      else applyError(error, session.access_token);
     }
-    finally { setBusy(false); }
+    finally { if (isCurrent()) setBusy(false); }
   };
 
   const statusText = workspace === 'provider' ? c.provider : workspace === 'reviewer' ? c.reviewer : c.discovery;
-
   return <section className="devWorkspace" aria-labelledby="dev-heading" dir={lang === 'ur' ? 'rtl' : 'ltr'}>
-    <div className="devWorkspaceHeader"><div><p className="devPill">{c.label}</p><h2 id="dev-heading">{c.heading}</h2></div><ShieldCheck aria-hidden="true"/></div>
-    {!session ? <>
+    <div className="devWorkspaceHeader"><h2 id="dev-heading">{auth.ready && !session ? c.signInTitle : c.heading}</h2><ShieldCheck aria-hidden="true"/></div>
+    {!auth.ready ? <p className="devHelp">{c.roleChecking}</p> : !session ? <>
       <p className="devHelp">{c.inviteOnly}</p>
       <form className="devSignIn" onSubmit={signIn}>
         <label>{c.email}<input type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} dir="ltr"/></label>
@@ -281,9 +285,8 @@ export function DevelopmentWorkspace({ lang, env }: Props) {
         <button className="primaryButton" type="submit" disabled={busy}><LogIn aria-hidden="true"/>{busy ? c.signingIn : c.signIn}</button>
       </form>
     </> : <>
-      <div className="devSessionBar"><span><b>{statusText}</b><small dir="ltr">{session.email}</small></span><button className="secondaryButton" type="button" onClick={signOut} disabled={busy}><LogOut aria-hidden="true"/>{c.signOut}</button></div>
-      <p className="devHelp"><CircleHelp aria-hidden="true"/>{c.roleNote}</p>
-      {workspace === null && <button className="secondaryButton" type="button" onClick={checkWorkspace} disabled={busy}><RefreshCw aria-hidden="true"/>{c.checkAccess}</button>}
+      <div className="devSessionBar"><span><b>{statusText}</b><small dir="ltr">{session.user.email}</small></span><button className="secondaryButton" type="button" onClick={signOut} disabled={busy}><LogOut aria-hidden="true"/>{c.signOut}</button></div>
+      {workspace === null && <button className="secondaryButton" type="button" onClick={refreshWorkspace} disabled={busy}><RefreshCw aria-hidden="true"/>{c.checkAccess}</button>}
       {workspace === 'provider' && <>
         <div className="devPanelTitle"><h3>{c.appTitle}</h3><span className={`appState state-${application?.state ?? 'draft'}`}>{application ? stateLabel(application.state, c) : c.draft}</span></div>
         {application?.state === 'pending' || application?.state === 'approved' ? <div className="devReadback"><b>{stateLabel(application.state, c)}</b>{application.submitted_at && <time dateTime={application.submitted_at}>{new Date(application.submitted_at).toLocaleString(lang === 'ur' ? 'ur-PK' : 'en')}</time>}</div> : <>
@@ -301,14 +304,12 @@ export function DevelopmentWorkspace({ lang, env }: Props) {
         <div className="devPanelTitle"><h3>{c.queue}</h3><button className="secondaryButton" type="button" onClick={refreshQueue} disabled={busy}><RefreshCw aria-hidden="true"/>{c.refresh}</button></div>
         {queue.length === 0 ? <p className="devEmpty">{c.emptyQueue}</p> : <div className="reviewList">{queue.map(item => <article className="reviewCard" key={item.provider_id}>
           <div className="reviewMeta"><h4>{item.proposed_name}</h4><span className={`appState state-${item.state}`}>{stateLabel(item.state, c)}</span></div>
-          {item.proposed_bio && <p>{item.proposed_bio}</p>}
-          <small dir="ltr">{item.provider_id}</small>
+          {item.proposed_bio && <p>{item.proposed_bio}</p>}<small dir="ltr">{item.provider_id}</small>
           <div className="devActions">{item.state === 'pending' ? <><button className="primaryButton" type="button" disabled={busy} onClick={() => review(item, 'approve')}>{c.approve}</button><button className="secondaryButton" type="button" disabled={busy} onClick={() => review(item, 'reject')}>{c.reject}</button></> : <><button className="primaryButton" type="button" disabled={busy || published[item.provider_id]} onClick={() => publish(item)}>{published[item.provider_id] ? c.publicPublished : c.publish}</button><button className="secondaryButton" type="button" disabled={busy} onClick={() => review(item, 'revoke')}>{c.revoke}</button></>}</div>
         </article>)}</div>}
       </>}
-      {workspace === 'discovery' && <div className="devReadback"><h3>{c.discoveryTitle}</h3><p>{c.customerGap}</p><p>{c.bookingDisabled}</p></div>}
+      {workspace === 'discovery' && <div className="devReadback"><h3>{c.discoveryTitle}</h3><h4>{c.become}</h4><p>{c.becomeText}</p><p><a className="contactEmail" href="mailto:contact@amanahdigital.pk" dir="ltr">contact@amanahdigital.pk</a></p><p>{c.bookingDisabled}</p></div>}
     </>}
-    {message && <p className="devMessage" role="status" aria-live="polite">{message}</p>}
-    {errorText && <p className="devError" role="alert">{errorText}</p>}
+    {message && <p className="devMessage" role="status" aria-live="polite">{message}</p>}{errorText && <p className="devError" role="alert">{errorText}</p>}
   </section>;
 }

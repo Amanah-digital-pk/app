@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import './styles.css';
 import { DevelopmentWorkspace } from './development-workspace';
+import { AmanahAuthProvider } from './auth-session';
+import { developmentBackendEnabled } from './amanah-backend';
 
 type Lang = 'en' | 'ur';
 type Tab = 'home' | 'discover' | 'trust' | 'profile';
@@ -110,7 +112,11 @@ const copy = {
     verifiedText: 'A verified label would identify only checks actually completed and reviewed by authorised staff. No demo profile is verified.',
     navigation: 'Primary navigation', mobileNavigation: 'Mobile navigation', language: 'Language selector',
     continueHousehold: 'Customer demonstration',
-    continueProfessional: 'Service provider demonstration'
+    continueProfessional: 'Service provider demonstration',
+    previewBadge: 'Preview · آزمائشی ورژن', searchEntry: 'Find a service', category: 'Service category', city: 'City', area: 'Area (optional)', keyword: 'Keyword (optional)',
+    chooseCategory: 'Choose a category', locationNote: 'Location matching is not available yet. Sample profiles below are illustrative and are not search results.', sampleProfiles: 'Sample profiles', sampleNotice: 'Sample profile. Not available for booking.',
+    searchRequest: 'Sample categories are filtered locally. City and area are saved as search selections but do not match providers yet.', becomeProvider: 'Become a service provider',
+    bookingUnavailable: 'Booking is not available yet.'
   },
   ur: {
     hello: 'السلام علیکم',
@@ -169,7 +175,11 @@ const copy = {
     verifiedText: 'تصدیقی نشان صرف مجاز عملے کی نگرانی میں مکمل ہونے والی جانچ ظاہر کرے گا۔ کوئی نمونہ تعارف تصدیق شدہ نہیں۔',
     navigation: 'مرکزی رہنمائی', mobileNavigation: 'موبائل رہنمائی', language: 'زبان کا انتخاب',
     continueHousehold: 'گاہک کا نمونہ',
-    continueProfessional: 'خدمت گار کا نمونہ'
+    continueProfessional: 'خدمت گار کا نمونہ',
+    previewBadge: 'Preview · آزمائشی ورژن', searchEntry: 'خدمت تلاش کریں', category: 'خدمت کی قسم', city: 'شہر', area: 'علاقہ (اختیاری)', keyword: 'لفظ (اختیاری)',
+    chooseCategory: 'قسم منتخب کریں', locationNote: 'شہر کے مطابق تلاش ابھی دستیاب نہیں۔ نیچے نمونہ تعارف صرف مثالیں ہیں، تلاش کے نتائج نہیں۔', sampleProfiles: 'نمونہ تعارف', sampleNotice: 'نمونہ تعارف۔ بکنگ کے لیے دستیاب نہیں۔',
+    searchRequest: 'نمونہ اقسام مقامی طور پر فلٹر ہوتی ہیں۔ شہر اور علاقہ تلاش کے انتخاب کے طور پر محفوظ ہیں، مگر ابھی خدمت گاروں سے نہیں ملائے جاتے۔', becomeProvider: 'خدمت فراہم کرنے والے بنیں',
+    bookingUnavailable: 'بکنگ ابھی دستیاب نہیں۔'
   }
 };
 
@@ -210,6 +220,7 @@ function ProfessionalProfiles({lang, t}: {lang: Lang; t: Copy}) {
           <DemoLabel/>
           <div className="workerName"><h3>{worker.name}</h3></div>
           <p className="fictionalNote">{t.fictionalFacts}</p>
+          <p className="fictionalNote">{lang === 'en' ? copy.en.sampleNotice : copy.ur.sampleNotice}</p>
           <p className="workerMeta">{lang === 'ur' ? worker.roleUr : worker.role} · <MapPin/>{lang === 'ur' ? worker.cityUr : worker.city}</p>
           <span className={worker.available ? 'availability yes' : 'availability no'}><Clock3/>{worker.available ? t.available : t.unavailable}</span>
           <div className="metrics"><span><Star/> {worker.score}</span><span>{worker.jobs} {t.jobs}</span><span>{worker.repeat} {t.repeat}</span></div>
@@ -241,6 +252,10 @@ function App() {
   const [lang, setLangState] = useState<Lang>(initial);
   const [tab, setTab] = useState<Tab>('home');
   const [query, setQuery] = useState('');
+  const [searchCategory, setSearchCategory] = useState('');
+  const [searchCity, setSearchCity] = useState('');
+  const [searchArea, setSearchArea] = useState('');
+  const [searchKeyword, setSearchKeyword] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [audience, setAudience] = useState<Audience>('household');
   const [selectedService, setSelectedService] = useState<string>('');
@@ -255,6 +270,7 @@ function App() {
     VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
   };
   const contactLink = (<a className="contactEmail" href="mailto:contact@amanahdigital.pk" dir="ltr">contact@amanahdigital.pk</a>);
+  const backendEnabled = developmentBackendEnabled(backendEnv);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -286,10 +302,10 @@ function App() {
   };
 
   const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const needle = `${searchCategory} ${searchKeyword} ${query}`.trim().toLowerCase();
     if (!needle) return services;
     return services.filter((service) => `${service.name} ${service.ur} ${service.group} ${service.groupUr}`.toLowerCase().includes(needle));
-  }, [query]);
+  }, [query, searchCategory, searchKeyword]);
 
   const visionUrl = `https://amanahdigital.pk/vision.html?lang=${lang}`;
 
@@ -313,7 +329,7 @@ function App() {
 
   const previewJourney = (next: Audience) => {
     setAudience(next);
-    setTab('profile');
+    setTab(backendEnabled && next === 'household' ? 'discover' : 'profile');
     setFeedback(next === 'household' ? t.continueHousehold : t.continueProfessional);
     window.scrollTo({top: 0, behavior: 'smooth'});
     window.setTimeout(() => setFeedback(''), 2600);
@@ -363,7 +379,7 @@ function App() {
         </aside>
 
         <main className="content">
-          <p className="demoStatus">{t.demoOnly}</p>
+          <p className="demoStatus">{backendEnabled ? t.previewBadge : t.demoOnly}</p>
           {tab === 'home' && (
             <>
               <section className="heroPanel">
@@ -373,7 +389,7 @@ function App() {
                   <p className="heroText">{t.subtitle}</p>
                   <div className="searchBox">
                     <Search/>
-                    <input aria-label={t.search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search}/>
+                    <input aria-label={t.search} value={query} onChange={(e) => {setQuery(e.target.value); setSearchKeyword(e.target.value);}} placeholder={t.search}/>
                   </div>
                 </div>
                 <div className="trustPreview demoCard" aria-label={t.passport}>
@@ -417,12 +433,19 @@ function App() {
 
           {tab === 'discover' && (
             <section className="pagePanel">
-              <div className="pageIcon"><Search/></div><p className="eyebrow">Amanah</p><h1>{t.discoverTitle}</h1><p>{t.discoverText}</p>
-              <div className="searchBox wide"><Search/><input aria-label={t.search} value={query} onChange={(e) => {setQuery(e.target.value); setSelectedService('');}} placeholder={t.search}/></div>
+              <div className="pageIcon"><Search/></div><p className="eyebrow">Amanah</p><h1>{backendEnabled ? t.searchEntry : t.discoverTitle}</h1><p>{t.discoverText}</p>
+              {backendEnabled ? <form className="customerSearchForm" onSubmit={event => {event.preventDefault(); setSelectedService('');}}>
+                <label>{t.category}<select value={searchCategory} onChange={event => setSearchCategory(event.target.value)}><option value="">{t.chooseCategory}</option>{services.map(service => <option key={service.name} value={`${service.name} ${service.ur}`}>{lang === 'en' ? service.name : service.ur}</option>)}</select></label>
+                <label>{t.city}<input value={searchCity} onChange={event => setSearchCity(event.target.value)} autoComplete="address-level2"/></label>
+                <label>{t.area}<input value={searchArea} onChange={event => setSearchArea(event.target.value)}/></label>
+                <label>{t.keyword}<input value={searchKeyword} onChange={event => {setSearchKeyword(event.target.value); setQuery('');}}/></label>
+                <p className="searchLimitation">{t.searchRequest}</p>
+              </form> : <div className="searchBox wide"><Search/><input aria-label={t.search} value={query} onChange={(e) => {setQuery(e.target.value); setSelectedService('');}} placeholder={t.search}/></div>}
               {selectedService && <div className="selectionStatus" role="status"><CheckCircle2/>{t.showing} <b>{selectedService}</b></div>}
-              {filtered.length > 0 ? (
-                <ServiceCards items={filtered} lang={lang} onSelect={chooseService} showAction/>
-              ) : <div className="emptyState"><Search/><p>{t.noResults}</p></div>}
+              <h2>{backendEnabled ? t.sampleProfiles : t.near}</h2>
+              {filtered.length > 0 ? <ServiceCards items={filtered} lang={lang} onSelect={chooseService} showAction/> : <div className="emptyState"><Search/><p>{t.noResults}</p></div>}
+              {backendEnabled && <><p className="searchLimitation">{t.locationNote}</p><p className="searchLimitation">{t.bookingUnavailable}</p></>}
+              {backendEnabled && <ProfessionalProfiles lang={lang} t={t}/>}
             </section>
           )}
 
@@ -439,12 +462,16 @@ function App() {
             </section>
           )}
 
-          {tab === 'profile' && (
-            <section className="pagePanel profilePage">
+          <section className="pagePanel profilePage" style={{display: tab === 'profile' ? undefined : 'none'}} aria-hidden={tab !== 'profile'}>
+              {backendEnabled ? <>
+                <div className="pageIcon"><CircleUserRound/></div><p className="eyebrow">Amanah</p><h1 id="journey-heading" tabIndex={-1}>{t.profile}</h1>
+                <DevelopmentWorkspace lang={lang} env={backendEnv}/>
+                <section className="sampleProfilesSection"><h2>{t.sampleProfiles}</h2><p>{t.locationNote}</p><ProfessionalProfiles lang={lang} t={t}/></section>
+                <p className="previewLimit">{t.bookingUnavailable}</p>
+              </> : <>
               <div className="pageIcon"><CircleUserRound/></div><p className="eyebrow">Amanah</p>
               <h1 id="journey-heading" tabIndex={-1}>{audience === 'household' ? t.customerTitle : t.profileTitle}</h1>
               <p>{audience === 'household' ? t.customerText : t.profileText}</p>
-              <DevelopmentWorkspace lang={lang} env={backendEnv}/>
               <div className="profileChoices"><AudienceSelector audience={audience} onSelect={(next) => {setAudience(next); setFeedback('');}} t={t} controls="journey-panel"/></div>
               <div className="journeyContent" id="journey-panel" role="region" aria-labelledby="journey-heading">
                 {audience === 'household' ? <>
@@ -467,8 +494,8 @@ function App() {
                   </div>
                 </>}
               </div>
-            </section>
-          )}
+              </>}
+          </section>
         </main>
       </div>
 
@@ -481,4 +508,11 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
+const rootEnv = {
+  DEV: import.meta.env.DEV, MODE: import.meta.env.MODE,
+  VITE_AMANAH_DEV_BACKEND: import.meta.env.VITE_AMANAH_DEV_BACKEND,
+  VITE_AMANAH_STATIC_PREVIEW: import.meta.env.VITE_AMANAH_STATIC_PREVIEW,
+  VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+  VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+};
+createRoot(document.getElementById('root')!).render(<React.StrictMode><AmanahAuthProvider env={rootEnv}><App/></AmanahAuthProvider></React.StrictMode>);

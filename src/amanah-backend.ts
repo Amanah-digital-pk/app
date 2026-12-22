@@ -12,12 +12,6 @@ export interface BackendConfig {
   publishableKey: string;
 }
 
-export interface AuthSession {
-  accessToken: string;
-  userId: string;
-  email: string;
-}
-
 export interface ProviderApplication {
   proposed_name: string;
   proposed_bio: string | null;
@@ -112,38 +106,6 @@ export class AmanahDevelopmentBackend {
 
   private get baseHeaders(): Headers {
     return new Headers({ apikey: this.config.publishableKey, Accept: 'application/json' });
-  }
-
-  private async auth<T>(path: string, method: string, body?: unknown, token?: string): Promise<T> {
-    const headers = this.baseHeaders;
-    if (body !== undefined) headers.set('Content-Type', 'application/json');
-    if (token) headers.set('Authorization', `Bearer ${token}`);
-    else if (path !== '/token?grant_type=password') headers.set('Authorization', `Bearer ${this.config.publishableKey}`);
-    const { body: result } = await jsonRequest<T>(`${this.config.url}/auth/v1${path}`, {
-      method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return result;
-  }
-
-  async signIn(email: string, password: string): Promise<AuthSession> {
-    let result: { access_token?: unknown; user?: { id?: unknown; email?: unknown } };
-    try {
-      result = await this.auth('/token?grant_type=password', 'POST', { email, password });
-    } catch (error) {
-      if (error instanceof BackendError && error.status === 400) throw new BackendError('auth', 400);
-      throw error;
-    }
-    const userId = result?.user?.id;
-    const accessToken = result?.access_token;
-    const userEmail = result?.user?.email;
-    if (typeof userId !== 'string' || typeof accessToken !== 'string' || typeof userEmail !== 'string') {
-      throw new BackendError('response');
-    }
-    return { userId, accessToken, email: userEmail };
-  }
-
-  async signOut(token: string): Promise<void> {
-    await this.auth('/logout', 'POST', undefined, token);
   }
 
   private async edge<T>(token: string, route: string, method = 'GET', body?: unknown, write = false): Promise<T> {

@@ -29,20 +29,6 @@ test('backend is enabled only with explicit development flag and project-scoped 
   assert.throws(() => api.backendConfigFrom({ VITE_SUPABASE_URL: 'https://other.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: config.publishableKey }), { category: 'credentials' });
 });
 
-test('email/password sign-in uses Auth token endpoint and public apikey only', async () => {
-  let captured;
-  globalThis.fetch = async (url, init) => {
-    captured = { url: String(url), init };
-    return json({ access_token: 'memory-token', user: { id: 'user-id', email: 'pilot@example.test' } });
-  };
-  const backend = new api.AmanahDevelopmentBackend(config);
-  const session = await backend.signIn('pilot@example.test', 'fixture-password');
-  assert.equal(captured.url, `${config.url}/auth/v1/token?grant_type=password`);
-  assert.equal(captured.init.headers.get('apikey'), config.publishableKey);
-  assert.equal(captured.init.headers.get('authorization'), null);
-  assert.deepEqual(session, { accessToken: 'memory-token', userId: 'user-id', email: 'pilot@example.test' });
-});
-
 test('workspace identity comes from successful server-authorized reads', async () => {
   const backend = new api.AmanahDevelopmentBackend(config);
   const calls = [];
@@ -69,16 +55,4 @@ test('write transport failure is reported as uncertain and is never retried', as
   const backend = new api.AmanahDevelopmentBackend(config);
   await assert.rejects(backend.saveDraft('session-token', 'Fictional', null), error => error.category === 'transport' && error.uncertain === true);
   assert.equal(calls, 1);
-});
-
-test('sign-out accepts Supabase 204 and sends the user session', async () => {
-  let captured;
-  globalThis.fetch = async (url, init) => {
-    captured = { url: String(url), init };
-    return new Response(null, { status: 204 });
-  };
-  const backend = new api.AmanahDevelopmentBackend(config);
-  await backend.signOut('session-token');
-  assert.equal(captured.url, `${config.url}/auth/v1/logout`);
-  assert.equal(captured.init.headers.get('authorization'), 'Bearer session-token');
 });
